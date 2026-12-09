@@ -444,6 +444,10 @@ body.compact .remind h2{font-size:16px;margin-bottom:4px}
       <div class="saved" id="noteSaved"></div></div>
     </div>
     <p class="foot" id="storeLbl">Đang kết nối…</p>
+    <p class="foot" id="syLbl"></p>
+    <div class="backup"><button class="btn" type="button" id="syBtn">Đồng bộ Google</button></div>
+    <div id="syBox" hidden><label for="syUrl" class="foot">Dán "link đồng bộ" (link ứng dụng web Apps Script, bắt đầu bằng https://script.google.com/):</label><textarea id="syUrl" rows="3"></textarea>
+    <div class="backup"><button class="btn pri" type="button" id="sySave">Lưu và đồng bộ</button><button class="btn" type="button" id="syOff">Tắt đồng bộ</button></div></div>
     <div class="backup"><button class="btn" type="button" id="bkOut">Sao lưu dữ liệu</button><button class="btn" type="button" id="bkIn">Khôi phục từ bản sao lưu</button></div>
     <div id="bkBox" hidden><label for="bkText" class="foot">Dán bản sao lưu vào đây (hoặc chọn file sao lưu):</label><textarea id="bkText" rows="4"></textarea>
     <div class="backup"><button class="btn pri" type="button" id="bkGo">Khôi phục</button><button class="btn" type="button" id="bkPick">Chọn file</button><button class="btn" type="button" id="bkClose">Đóng</button><input type="file" id="bkFile" accept=".json,application/json,text/plain" hidden></div></div>
@@ -502,7 +506,7 @@ const inIdb=new Set();let lsWarned=false;
 const local={
   load(){try{const o=JSON.parse(localStorage.getItem('kh-data')||'{}');tasks=o.tasks||[];notes=o.notes||{}}catch(e){}
     idb.all().then(o=>{let ch=false;Object.entries(o).forEach(([k,v])=>{inIdb.add(k);if(!notes[k]&&v){notes[k]=v;ch=true}});
-      Object.keys(notes).filter(k=>isImgKey(k)&&notes[k]&&!inIdb.has(k)).forEach(k=>this.img(k,notes[k]));if(ch)render()}).catch(()=>{})},
+      Object.keys(notes).filter(k=>isImgKey(k)&&notes[k]&&!inIdb.has(k)).forEach(k=>this.img(k,notes[k]));if(ch)render();idbDone=true;syReady()}).catch(()=>{idbDone=true;syReady()})},
   save(){const n={};Object.keys(notes).forEach(k=>{if(!(isImgKey(k)&&inIdb.has(k)))n[k]=notes[k]});
     try{localStorage.setItem('kh-data',JSON.stringify({tasks,notes:n}))}catch(e){if(!lsWarned){lsWarned=true;toast('Bộ nhớ trên máy đã đầy, chưa lưu được. Hãy xoá bớt ảnh trong note.')}}},
   img(k,v){idb.put(k,v).then(()=>{if(v)inIdb.add(k);else inIdb.delete(k);this.save()}).catch(()=>{})},
@@ -519,7 +523,7 @@ async function connect(){
   if(!uid){store=local;$('storeLbl').textContent='Dữ liệu đang lưu trên trình duyệt này.';return}
   const col=db.collection('data/users/'+uid);
   const timer=setTimeout(()=>{$('storeLbl').textContent='Kết nối chậm, đang thử lại…'},10000);
-  store={
+  store={__db:1,
     put(t){const i=tasks.findIndex(x=>x.id===t.id);i<0?tasks.push(t):tasks[i]=t;render();col.doc(t.id).set(t).catch(err)},
     del(id){tasks=tasks.filter(x=>x.id!==id);render();col.doc(id).delete().catch(err)},
     note(k,txt){notes[k]=txt;pend[k]=txt;col.doc('note_'+k).set({kind:'note',key:k,text:txt}).then(()=>{if(pend[k]===txt)delete pend[k]},e=>{if(pend[k]===txt)delete pend[k];err(e,isImgKey(k))})}
@@ -530,7 +534,7 @@ async function connect(){
     const t=[],n={};
     snap.docs.forEach(d=>{const v=d.data()||{};if(v.kind==='note')n[v.key]=v.text??'';else if(v.kind==='task')t.push(v)});
     Object.keys(pend).forEach(k=>{n[k]=pend[k]});if(qnPend)n.qn=qnPend;
-    tasks=t;notes=n;
+    tasks=t;notes=n;snapReady=true;syReady();
     $('storeLbl').textContent='Đã lưu vào tài khoản của bạn, mở trên máy nào cũng thấy.';
     render(true);autoMin();setTimeout(migratePrep,500);
   },e=>{clearTimeout(timer);err(e)});
@@ -1124,6 +1128,118 @@ function restore(txt){
 }
 $('bkGo').onclick=()=>restore($('bkText').value.trim());
 $('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)restore(await f.text())};
+/* ---- đồng bộ Google (bảng tính trên Drive của bạn) ---- */
+var idbDone=false,snapReady=false;
+const SY={W:26,CH:40000,base:{},busy:false,last:0,again:false,t:null,tr:null,ok:0,
+  stab(v){if(Array.isArray(v))return'['+v.map(x=>SY.stab(x)).join(',')+']';
+    if(v&&typeof v==='object')return'{'+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+':'+SY.stab(v[k])).join(',')+'}';
+    return JSON.stringify(v===undefined?null:v)},
+  h(s){if(s==null)return'';let a=2166136261;for(let i=0;i<s.length;i++){a^=s.charCodeAt(i);a=Math.imul(a,16777619)}return s.length+':'+(a>>>0).toString(36)},
+  localMap(){const m={};
+    tasks.forEach(t=>{if(t&&t.id)m['t:'+t.id]=SY.stab({...t,kind:'task'})});
+    Object.keys(notes).forEach(k=>{const v=notes[k];if(v==null||v===''||(Array.isArray(v)&&!v.length))return;m['n:'+k]=SY.stab(v)});
+    return m},
+  apply(key,s){const v=s==null?null:JSON.parse(s);
+    if(key.startsWith('t:')){const id=key.slice(2);if(v)store.put({...v,kind:'task'});else if(tasks.some(t=>t.id===id))store.del(id)}
+    else{const k=key.slice(2);if(v!=null){notes[k]=v;store.note(k,v)}else if(notes[k]!=null&&notes[k]!==''){notes[k]=Array.isArray(notes[k])?[]:'';store.note(k,notes[k])}}},
+  row(key,ts,s){const r=[key,String(ts),s==null?'x':''];const v=s==null?'':'~'+s;
+    for(let i=0;i<v.length;i+=SY.CH)r.push(v.slice(i,i+SY.CH));if(r.length>SY.W)return null;while(r.length<SY.W)r.push('');return r},
+  val(r){const v=r.slice(3).join('');return r[2]==='x'||!v?null:v.slice(1)},
+  loadBase(){try{SY.base=JSON.parse(localStorage.getItem('kh-sync-base')||'{}')}catch(e){SY.base={}}},
+  saveBase(){try{localStorage.setItem('kh-sync-base',JSON.stringify(SY.base))}catch(e){}},
+  lbl(t){const e=$('syLbl');if(e)e.textContent=t},
+  soon(ms){clearTimeout(SY.t);SY.t=setTimeout(SY.run,ms||3000)},
+  async run(){
+    if(!SY.tr||!store||!(store.__db?snapReady:idbDone))return;
+    if(SY.busy){SY.again=true;return}
+    SY.busy=true;SY.last=Date.now();
+    try{await SY.once();SY.ok=Date.now();SY.lbl('Đồng bộ Google: đã đồng bộ lúc '+new Date().toTimeString().slice(0,5)+'.')}
+    catch(e){SY.lbl('Đồng bộ Google: chưa đồng bộ được ('+(e&&e.message||'lỗi kết nối')+'). Sẽ thử lại.')}
+    finally{SY.busy=false;if(SY.again){SY.again=false;SY.soon(1500)}}
+  },
+  async once(){
+    const list=await SY.tr.list(),R={};
+    list.forEach(r=>{const[row,key,ts,del]=r;if(!key)return;const n=+ts||0;if(!R[key]||n>R[key].ts)R[key]={row,ts:n,del:del==='x'}});
+    const L=SY.localMap(),B=SY.base,now=Date.now();
+    const keys=new Set([...Object.keys(L),...Object.keys(R),...Object.keys(B)]);
+    const pull=[],push=[];let dels=0;
+    keys.forEach(k=>{const l=L[k],r=R[k],b=B[k];
+      const lh=SY.h(l),lCh=b?lh!==b.h:l!=null,rCh=r?(!b||r.ts!==b.ts):false;
+      if(!r){if(l!=null)push.push([k,l]);else delete B[k];return}
+      if(!lCh&&!rCh)return;
+      if(rCh&&!lCh){if(r.del&&l==null){B[k]={h:'',ts:r.ts};return}pull.push(k);return}
+      if(lCh&&!rCh){if(l==null)dels++;push.push([k,l]);return}
+      /* đổi cả hai nơi */
+      if(!b)pull.push(k);else push.push([k,l]);
+    });
+    /* phòng hờ: máy chưa tải xong mà tưởng đã xoá hết */
+    const nb=Object.keys(B).length;const skipDel=dels>5&&dels*2>nb;
+    if(pull.length){
+      const need=pull.filter(k=>!R[k].del),got={};
+      if(need.length)(await SY.tr.get(need.map(k=>R[k].row))).forEach(r=>{got[r[1]]=r});
+      pull.forEach(k=>{const r=R[k];let s=null;
+        if(!r.del){const g=got[k];if(!g||(+g[2]||0)!==r.ts){SY.again=true;return}s=SY.val(g.slice(1))}
+        try{SY.apply(k,s)}catch(e){return}
+        B[k]={h:SY.h(s),ts:r.ts}});
+    }
+    const items=[];
+    push.forEach(([k,l])=>{if(l==null&&skipDel)return;const row=SY.row(k,now,l);if(!row)return;items.push(row);B[k]={h:SY.h(l),ts:now}});
+    if(items.length)await SY.tr.put(items,R);
+    SY.saveBase();
+    if(pull.length)render();
+  },
+  async start(){
+    if(SY.started)return;SY.started=1;
+    SY.loadBase();
+    let tr=null;
+    if(typeof SY_SHEET!=='undefined'&&SY_SHEET&&typeof claude!=='undefined'){
+      let mcp=null;try{mcp=await claude.use('mcp')}catch(e){}
+      if(mcp)tr=SY.sheets(mcp,SY_SHEET);
+    }
+    if(!tr){const u=localStorage.getItem('kh-sync-url');if(u)tr=SY.script(u)}
+    SY.tr=tr;
+    setInterval(()=>{if(SY.tr&&document.visibilityState==='visible'&&Date.now()-SY.last>=SY.tr.every-1000)SY.run()},5000);
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')SY.soon(500)});
+    if(!tr){SY.lbl('Đồng bộ Google: chưa bật.');return}
+    SY.lbl('Đồng bộ Google: đang đồng bộ…');SY.soon(1500);
+  },
+  hook(){if(!store||store.__sy)return;['put','del','note'].forEach(f=>{const o=store[f];store[f]=function(){const r=o.apply(this,arguments);if(SY.tr)SY.soon();return r}});store.__sy=1},
+  /* bảng Claude: dùng kết nối Google Sheets của bạn */
+  sheets(mcp,id){
+    const call=async(tool,input)=>{let p;
+      if(mcp.callTool){const r=await mcp.callTool('Google Sheets',tool,input);p=r&&('payload' in r)?r.payload:r}
+      else p=await (await mcp.server('Google Sheets'))[tool](input);
+      if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){}}
+      if(p&&p.content&&!p.values&&typeof p.content==='object')p=p.content;
+      if(p&&p.structuredContent)p=p.structuredContent;
+      return p||{}};
+    return{every:30000,
+      async list(){const p=await call('get_values',{spreadsheetId:id,range:'data!A2:C'});return(p.values||[]).map((r,i)=>[i+2,r[0]||'',r[1]||'',r[2]||''])},
+      async get(rows){const out=[];for(const n of rows){const p=await call('get_values',{spreadsheetId:id,range:'data!A'+n+':Z'+n});const r=(p.values||[])[0]||[];out.push([n].concat(r.map(x=>x==null?'':String(x))))}return out},
+      async put(items,R){const add=[];
+        for(const r of items){const ex=R[r[0]];
+          if(ex)await call('update_values',{spreadsheetId:id,range:'data!A'+ex.row+':Z'+ex.row,values:[r]});else add.push(r)}
+        if(add.length)await call('append_values',{spreadsheetId:id,range:'data!A1',values:add})}}},
+  /* app điện thoại: dùng "cầu nối" Apps Script trong bảng tính */
+  script(url){
+    const post=async q=>{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(q),redirect:'follow'});
+      if(!r.ok)throw new Error('mã '+r.status);let o;try{o=await r.json()}catch(e){throw new Error('link chưa đúng')}if(o.error)throw new Error(o.error);return o};
+    return{every:20000,
+      async list(){return(await post({op:'list'})).rows||[]},
+      async get(rows){return(await post({op:'get',rows})).rows||[]},
+      async put(items){await post({op:'put',items})}}}
+};
+setInterval(SY.hook,1000);
+function syReady(){if(SY.tr)SY.soon(800)}
+$('syBtn').onclick=()=>{if(typeof SY_SHEET!=='undefined'&&SY_SHEET&&SY.tr){SY.lbl('Đồng bộ Google: đang đồng bộ…');SY.run();return}
+  const b=$('syBox');b.hidden=!b.hidden;if(!b.hidden){$('syUrl').value=localStorage.getItem('kh-sync-url')||'';$('syUrl').focus()}};
+$('sySave').onclick=()=>{const u=$('syUrl').value.trim();
+  if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){toast('Link chưa đúng. Link đúng bắt đầu bằng https://script.google.com/');return}
+  if(u!==localStorage.getItem('kh-sync-url')){localStorage.setItem('kh-sync-url',u);localStorage.removeItem('kh-sync-base');SY.base={}}
+  SY.tr=SY.script(u);$('syBox').hidden=true;SY.lbl('Đồng bộ Google: đang đồng bộ…');
+  SY.run()};
+$('syOff').onclick=()=>{localStorage.removeItem('kh-sync-url');localStorage.removeItem('kh-sync-base');SY.base={};SY.tr=null;$('syBox').hidden=true;SY.lbl('Đồng bộ Google: đã tắt.')};
+SY.start();
 resetForm();
 connect().then(()=>{if(store===local)migratePrep();tick();autoMin()});
 deskInit();
