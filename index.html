@@ -105,6 +105,27 @@ textarea{min-height:130px;resize:vertical}
 .dots i{width:7px;height:7px;border-radius:50%;background:var(--blue)}
 .dots i.done{background:var(--ok)}.dots i.late{background:var(--red)}
 @media(max-width:600px){.cell{min-height:58px;padding:4px}.cell .e,.cell .more{display:none}.dots{display:flex}.item{grid-template-columns:58px 30px minmax(0,1fr) auto;gap:8px}.item .t{font-size:18px}.tabs button{padding:10px 12px}}
+.mvbox{position:fixed;inset:0;background:#0007;display:grid;place-items:center;z-index:90;padding:16px}
+.mvbox[hidden]{display:none}
+.mvcard{background:var(--bg);color:var(--ink);border-radius:16px;padding:18px;width:min(440px,100%);max-height:90vh;overflow:auto;box-shadow:0 10px 40px #0006}
+.mvcard h3{margin:0 0 4px;font-size:20px}
+.mvcard .mvt{margin:0;font-weight:700;font-size:17px}
+.mvq{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.mvq .btn{text-align:left;line-height:1.25}
+.mvq .btn small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.mvc{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mvc label{font-size:13px;color:var(--mute)}
+.item .acts{flex-wrap:wrap;justify-content:flex-end;max-width:190px}
+.item .tag.mvtag{color:var(--blue)}
+.mvsec{margin-top:26px}
+.mvlist{list-style:none;margin:0;padding:0}
+.mvi{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+.mvi .ti{flex:1 1 200px}
+.mvi small{color:var(--mute)}
+.remind li .mvb{margin-left:auto}
+.remind li{align-items:center}
+.remindtop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:0 0 8px}
+.remindtop h2{margin:0}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;max-width:min(92vw,480px);z-index:9;font-weight:600}
 .foot{color:var(--mute);font-size:13px}
 .backup{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
@@ -365,11 +386,18 @@ body.compact .remind h2{font-size:16px;margin-bottom:4px}
   </div>
 </div></header>
 
+<div id="mvBox" class="mvbox" hidden role="dialog" aria-modal="true" aria-labelledby="mvH"><div class="mvcard">
+  <h3 id="mvH">Dời lịch</h3><p class="mvt" id="mvT"></p><p class="foot" id="mvFrom"></p>
+  <p class="foot" id="mvRep" hidden>Đây là việc lặp lại: chỉ dời lần này, các lần sau vẫn giữ nguyên.</p>
+  <div class="mvq" id="mvQ"></div>
+  <div class="mvc"><label>Hoặc chọn ngày<input type="date" id="mvDate"></label><label>Giờ (để trống = cả ngày)<input type="time" id="mvTime"></label></div>
+  <div class="backup"><button class="btn pri" type="button" id="mvGo">Dời sang ngày đã chọn</button><button class="btn" type="button" id="mvX">Huỷ</button></div>
+</div></div>
 <section class="band soon" id="soon" hidden><div class="wrap">
   <h2 id="soonH">Việc quan trọng sắp tới</h2><ul id="soonList"></ul>
 </div></section>
 <section class="band remind" id="remind" hidden><div class="wrap">
-  <h2 id="remindH"></h2><ul id="remindList"></ul>
+  <div class="remindtop"><h2 id="remindH"></h2><button class="btn sm" type="button" id="mvAll">Dời hết sang hôm nay</button></div><ul id="remindList"></ul>
 </div></section>
 
 <div class="band" style="padding-block:14px"><div class="wrap bar">
@@ -544,6 +572,7 @@ function err(e,img){toast(img?'Ảnh này chưa lưu được (có thể quá l�
 /* ---- task logic ---- */
 function occurs(t,d){
   if(d<t.date)return false;
+  if(t.skip&&t.skip.includes(d))return false;
   if(t.repeat==='daily')return true;
   if(t.repeat==='weekly')return pd(d).getDay()===pd(t.date).getDay();
   if(t.repeat==='monthly')return pd(d).getDate()===pd(t.date).getDate();
@@ -608,8 +637,8 @@ function render0(){
   document.title=(late.length?'('+late.length+') ':'')+'Bảng kế hoạch';
   deskSync(late,on(td).filter(t=>!isDone(t,td)));
   $('remind').hidden=!late.length;
-  $('remindH').textContent='Bạn đang quên '+late.length+' việc';
-  $('remindList').innerHTML=late.slice(0,6).map(([t,d])=>`<li class="mini late"><input type="checkbox" class="ck" data-id="${esc(t.id)}" data-d="${d}" aria-label="Đánh dấu xong"><span>${esc(t.title)} <small>· ${d===td?'hôm nay':esc(fmt(d))}${t.time?' lúc '+esc(t.time):''}</small></span></li>`).join('')+(late.length>6?`<li class="foot">…và ${late.length-6} việc nữa</li>`:'');
+  $('remindH').textContent='Bạn đang quên '+late.length+' việc';{const td=today();$('mvAll').hidden=!late.some(([t,d])=>d<td&&!(t.repeat&&t.repeat!=='none'))}
+  $('remindList').innerHTML=late.slice(0,6).map(([t,d])=>`<li class="mini late"><input type="checkbox" class="ck" data-id="${esc(t.id)}" data-d="${d}" aria-label="Đánh dấu xong"><span>${esc(t.title)} <small>· ${d===td?'hôm nay':esc(fmt(d))}${t.time?' lúc '+esc(t.time):''}</small></span><button class="btn sm mvb" type="button" data-mv="${esc(t.id)}" data-mvd="${d}">Dời</button></li>`).join('')+(late.length>6?`<li class="foot">…và ${late.length-6} việc nữa</li>`:'');
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));
   $('goals').hidden=view!=='day';
   try{mnavSync()}catch(e){}
@@ -622,8 +651,8 @@ function itemHTML(t,d){
   return `<li class="item${done?' done':''}${late?' late':''}">
     <div class="t${t.time?'':' all'}">${t.time?esc(t.time):'Cả ngày'}</div>
     <input type="checkbox" class="ck" data-id="${esc(t.id)}" data-d="${d}" ${done?'checked':''} aria-label="Đánh dấu xong">
-    <div><div class="ti">${esc(t.title)}${t.imp?'<span class="star">★ Quan trọng</span>':''}</div>${t.note?`<div class="nt">${esc(t.note)}</div>`:''}${prepOfTask(t)}${RP[t.repeat]?`<div class="tag">↻ ${RP[t.repeat]}</div>`:''}</div>
-    <div class="acts"><button class="btn sm" data-edit="${esc(t.id)}">Sửa</button><button class="btn sm" data-del="${esc(t.id)}">Xoá</button></div>
+    <div><div class="ti">${esc(t.title)}${t.imp?'<span class="star">★ Quan trọng</span>':''}</div>${t.note?`<div class="nt">${esc(t.note)}</div>`:''}${prepOfTask(t)}${RP[t.repeat]?`<div class="tag">↻ ${RP[t.repeat]}</div>`:''}${moveTag(t)}</div>
+    <div class="acts">${done?'':`<button class="btn sm" data-mv="${esc(t.id)}" data-mvd="${d}">Dời lịch</button>`}<button class="btn sm" data-edit="${esc(t.id)}">Sửa</button><button class="btn sm" data-del="${esc(t.id)}">Xoá</button></div>
   </li>`;
 }
 function renderDay(){
@@ -637,7 +666,7 @@ function renderDay(){
   const nx=d===today()?list.find(t=>!isDone(t,d)&&!isLate(t,d)):null;
   const head=`<h2 class="taskh">Việc cần làm <span>${list.length?(left?'còn '+left+'/'+list.length+' việc':'xong hết'):''}</span></h2>`;
   $('view').innerHTML=imp+head+(list.length?`<ul class="list">${list.map(t=>itemHTML(t,d).replace('<li class="item',nx&&t===nx?'<li class="item next':'<li class="item')).join('')}</ul>`:
-    `<div class="empty"><b>Chưa có việc nào cho ngày này.</b>Thêm việc ở ô bên cạnh, có giờ thì trang sẽ nhắc khi tới giờ.</div>`);
+    `<div class="empty"><b>Chưa có việc nào cho ngày này.</b>Thêm việc ở ô bên cạnh, có giờ thì trang sẽ nhắc khi tới giờ.</div>`)+movedHTML(d);
 }
 function renderWeek(){
   const m=monday(cur),e=add(m,6),td=today();
@@ -1128,6 +1157,52 @@ function restore(txt){
 }
 $('bkGo').onclick=()=>restore($('bkText').value.trim());
 $('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)restore(await f.text())};
+/* ---- dời lịch ---- */
+let mv=null;
+const mvId=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function moveTask(id,from,to,time){
+  const t=tasks.find(x=>x.id===id);if(!t)return;
+  const tm=time===undefined?(t.time||''):time,rec={from:from||'',to:to||'',at:Date.now()};
+  if(t.repeat&&t.repeat!=='none'){
+    store.put({...t,skip:[...new Set([...(t.skip||[]),from])]});
+    const c={...t,id:mvId(),repeat:'none',date:to,time:to?tm:'',done:false,doneDates:[],created:Date.now(),moved:[rec],movedOf:t.id};delete c.skip;store.put(c);
+  }else store.put({...t,date:to,time:to?tm:'',done:false,moved:[...(t.moved||[]),rec]});
+}
+function openMove(id,d){
+  const t=tasks.find(x=>x.id===id);if(!t)return;
+  const rep=!!(t.repeat&&t.repeat!=='none');mv={id,d:d||t.date||''};
+  $('mvT').textContent=t.title;
+  $('mvFrom').textContent=mv.d?'Đang ở: '+fmt(mv.d)+(t.time?' lúc '+t.time:''):'Đang ở: việc chưa có ngày';
+  $('mvRep').hidden=!rep;
+  const td=today(),base=mv.d&&mv.d>td?mv.d:td,o=[];
+  const opt=(lb,v)=>{if(v!==mv.d&&!o.some(x=>x[1]===v))o.push([lb,v])};
+  opt('Hôm nay',td);opt('Ngày mai',ds(add(pd(td),1)));
+  if(mv.d&&mv.d>td){opt('Lùi 1 ngày',ds(add(pd(mv.d),1)))}
+  opt('Lùi 1 tuần',ds(add(pd(base),7)));opt('Thứ Hai tuần sau',ds(add(monday(add(pd(td),7)),0)));
+  if(!rep&&mv.d)o.push(['Chưa có ngày','']);
+  $('mvQ').innerHTML=o.map(([lb,v])=>`<button class="btn" type="button" data-mvq="${v}">${esc(lb)}<small>${v?esc(fmt(v)):'Để vào việc chưa có ngày'}</small></button>`).join('');
+  $('mvDate').value=ds(add(pd(base),1));$('mvTime').value=t.time||'';
+  $('mvBox').hidden=false;setTimeout(()=>{const b=$('mvQ').querySelector('button');if(b)b.focus()},50);
+}
+function closeMove(){mv=null;$('mvBox').hidden=true}
+function doMove(to){if(!mv||!store)return;const {id,d}=mv;closeMove();moveTask(id,d,to,$('mvTime').value);
+  toast(to?'Đã dời sang '+fmt(to):'Đã chuyển vào việc chưa có ngày')}
+function movedFrom(d){return tasks.filter(t=>t.date!==d&&(t.moved||[]).some(m=>m.from===d))}
+function moveTag(t){const m=t.moved||[];if(!m.length)return'';const f=m.find(x=>x.from);
+  return `<div class="tag mvtag">↷ Đã dời ${m.length} lần${f?' · ngày đầu: '+esc(fmt(f.from)):''}</div>`}
+function movedHTML(d){const l=movedFrom(d);if(!l.length)return'';
+  return `<div class="mvsec"><h2 class="taskh">Đã dời khỏi ngày này <span>${l.length} việc</span></h2><ul class="mvlist">${l.map(t=>`<li class="mvi"><span class="ti">${esc(t.title)}</span><small>→ ${t.date?esc(fmt(t.date))+(t.time?' lúc '+esc(t.time):''):'chưa có ngày'}${t.done?' · đã xong':''}</small><button class="btn sm" data-mv="${esc(t.id)}" data-mvd="${esc(t.date||'')}">Dời tiếp</button><button class="btn sm" data-mvback="${esc(t.id)}|${d}">Đưa về ngày này</button></li>`).join('')}</ul></div>`}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-mv]');if(b){e.preventDefault();openMove(b.dataset.mv,b.dataset.mvd);return}
+  const q=e.target.closest('[data-mvq]');if(q){doMove(q.dataset.mvq);return}
+  const bk=e.target.closest('[data-mvback]');if(bk&&store){const [id,d]=bk.dataset.mvback.split('|');const t=tasks.find(x=>x.id===id);if(t){moveTask(id,t.date,d);toast('Đã đưa về '+fmt(d))}return}
+  if(e.target.id==='mvAll'&&store){const td=today(),l=lateList().filter(([t,d])=>d<td&&!(t.repeat&&t.repeat!=='none'));
+    l.forEach(([t,d])=>moveTask(t.id,d,td));toast('Đã dời '+l.length+' việc sang hôm nay');return}
+  if(e.target.id==='mvBox')closeMove();
+});
+$('mvX').onclick=closeMove;
+$('mvGo').onclick=()=>{const v=$('mvDate').value;if(!v){toast('Hãy chọn ngày');return}doMove(v)};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('mvBox').hidden)closeMove()});
 /* ---- đồng bộ Google (bảng tính trên Drive của bạn) ---- */
 var idbDone=false,snapReady=false;
 const SY={W:26,CH:40000,base:{},busy:false,last:0,again:false,t:null,tr:null,ok:0,
