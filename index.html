@@ -118,6 +118,8 @@ textarea{min-height:130px;resize:vertical}
 .item .acts{flex-wrap:wrap;justify-content:flex-end;max-width:190px}
 .item .tag.mvtag{color:var(--blue)}
 .mvsec{margin-top:26px}
+.mini .mvm{margin-left:auto;flex:none;border:1px solid var(--line);background:var(--bg);color:var(--mute);border-radius:7px;font:600 12px "Times New Roman",Times,serif;padding:1px 6px;cursor:pointer;min-height:24px}
+.mini .mvm:hover{color:var(--ink);border-color:var(--mute)}
 .mvlist{list-style:none;margin:0;padding:0}
 .mvi{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
 .mvi .ti{flex:1 1 200px}
@@ -365,7 +367,7 @@ body.compact .row2{grid-template-columns:minmax(0,1fr)}
 body.compact .panel{padding:10px}
 body.compact .item{grid-template-columns:58px 28px minmax(0,1fr);gap:8px}
 body.compact .item .t{font-size:18px}
-body.compact .item .acts{display:none}
+body.compact .item .acts [data-edit],body.compact .item .acts [data-del]{display:none}
 body.compact .remind h2{font-size:16px;margin-bottom:4px}
 </style>
 </head>
@@ -444,7 +446,7 @@ body.compact .remind h2{font-size:16px;margin-bottom:4px}
         <select id="fRepeat"><option value="none">Không lặp</option><option value="daily">Hằng ngày</option><option value="weekly">Hằng tuần</option><option value="monthly">Hằng tháng</option></select></div>
       <div class="mt"><label for="fNote">Ghi chú (không bắt buộc)</label><input id="fNote" maxlength="500"></div></div>
       <label class="chk" for="fImp"><input type="checkbox" id="fImp"> Việc quan trọng (nhắc trước 5 ngày)</label>
-      <div class="formbtns"><button class="btn pri" type="submit" id="fSubmit">Thêm việc</button><button class="btn" type="button" id="fCancel" hidden>Huỷ</button></div>
+      <div class="formbtns"><button class="btn pri" type="submit" id="fSubmit">Thêm việc</button><button class="btn" type="button" id="fMove" hidden>Dời lịch</button><button class="btn" type="button" id="fCancel" hidden>Huỷ</button></div>
     </form>
     <div class="panel" id="notePanel">
       <h3 id="noteH">Ghi chú</h3>
@@ -675,7 +677,7 @@ function renderWeek(){
   for(let i=0;i<7;i++){
     const dt=add(m,i),d=ds(dt),list=on(d);
     h+=`<div class="day${d===td?' today':''}" data-tipd="${d}"><h4 data-go="${d}">${WD[dt.getDay()]} <span>${dt.getDate()}/${dt.getMonth()+1}</span></h4>`+impHTML(d)+goalMini(d,true)+
-      (list.map(t=>`<div class="mini${t.imp?' vip':''}${isDone(t,d)?' done':''}${isLate(t,d)?' late':''}"><input type="checkbox" class="ck" data-id="${esc(t.id)}" data-d="${d}" ${isDone(t,d)?'checked':''} aria-label="Đánh dấu xong"><span>${t.time?`<small>${esc(t.time)}</small> `:''}${esc(t.title)}</span></div>`).join('')||'<div class="foot">Trống</div>')+'</div>';
+      (list.map(t=>`<div class="mini${t.imp?' vip':''}${isDone(t,d)?' done':''}${isLate(t,d)?' late':''}"><input type="checkbox" class="ck" data-id="${esc(t.id)}" data-d="${d}" ${isDone(t,d)?'checked':''} aria-label="Đánh dấu xong"><span>${t.time?`<small>${esc(t.time)}</small> `:''}${esc(t.title)}</span>${isDone(t,d)?'':`<button class="mvm" type="button" data-mv="${esc(t.id)}" data-mvd="${d}" title="Dời lịch" aria-label="Dời lịch: ${esc(t.title)}">Dời</button>`}</div>`).join('')||'<div class="foot">Trống</div>')+'</div>';
   }
   $('view').innerHTML=h+'</div>';
 }
@@ -843,13 +845,13 @@ function renderUndated(){const u=undated(),left=u.filter(t=>!t.done).length;
 $('uForm').addEventListener('submit',e=>{e.preventDefault();if(!store)return;const v=$('uIn').value.trim();if(!v)return;
   store.put({kind:'task',id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:v,date:'',time:'',repeat:'none',note:'',imp:false,done:false,doneDates:[],created:Date.now()});$('uIn').value='';toast('Đã thêm vào việc chưa có ngày')});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sched]');if(!b)return;startEdit(b.dataset.sched);noDate(false);$('fDate').value=ds(cur);$('form').scrollIntoView({block:'start',behavior:'smooth'});setTimeout(()=>$('fDate').focus(),300)});
-function resetForm(){editing=null;$('form').reset();noDate(false);$('fDate').value=ds(cur);$('formH').textContent='Thêm việc cần làm';$('fSubmit').textContent='Thêm việc';$('fCancel').hidden=true}
+function resetForm(){editing=null;$('form').reset();noDate(false);$('fDate').value=ds(cur);$('formH').textContent='Thêm việc cần làm';$('fSubmit').textContent='Thêm việc';$('fCancel').hidden=true;$('fMove').hidden=true}
 function startEdit(id){
   const t=tasks.find(x=>x.id===id);if(!t)return;
   {const i=noteOfTask(t);if(i>=0){startImpEdit(t.prepFor,i);toast('Đang sửa note quan trọng của '+fmt(t.prepFor)+'. Ngày, giờ chuẩn bị nằm ở cuối form.');return}}
   editing=id;
   if(compact)setCompact(false);$('fTitle').value=t.title;noDate(!t.date);$('fDate').value=t.date||'';$('fTime').value=t.time||'';$('fRepeat').value=t.repeat||'none';$('fNote').value=t.note||'';$('fImp').checked=!!t.imp;
-  $('formH').textContent='Sửa việc';$('fSubmit').textContent='Lưu thay đổi';$('fCancel').hidden=false;$('fTitle').focus();
+  $('formH').textContent='Sửa việc';$('fSubmit').textContent='Lưu thay đổi';$('fCancel').hidden=false;$('fMove').hidden=false;$('fTitle').focus();
 }
 $('fCancel').onclick=resetForm;
 $('form').addEventListener('submit',e=>{
@@ -1201,6 +1203,7 @@ document.addEventListener('click',e=>{
   if(e.target.id==='mvBox')closeMove();
 });
 $('mvX').onclick=closeMove;
+$('fMove').onclick=()=>{const id=editing,t=tasks.find(x=>x.id===id);if(!t)return;resetForm();openMove(id,t.date)};
 $('mvGo').onclick=()=>{const v=$('mvDate').value;if(!v){toast('Hãy chọn ngày');return}doMove(v)};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('mvBox').hidden)closeMove()});
 /* ---- đồng bộ Google (bảng tính trên Drive của bạn) ---- */
