@@ -20,7 +20,7 @@
    COLOUR white paper, near-black ink, cobalt for actions, highlighter yellow for today, tomato red for forgotten
    TYPE Times New Roman throughout (person asked)
    LAYOUT laptop: title + today figures, red reminder strip, tabs, then view left and add form + notes right; phone: one column */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#000000);--paper:light-dark(#f4f5f8,#0f1013);--ink:light-dark(#16181d,#e6e8ee);--mute:light-dark(#5d6372,#8b919e);--line:light-dark(#dfe2e9,#24262c);--blue:light-dark(#2747d6,#7d95ff);--blueink:light-dark(#fff,#000000);--hi:light-dark(#ffe45c,#5c4d00);--red:light-dark(#d93a22,#ff7a63);--redbg:light-dark(#fff0ec,#260d08);--ok:light-dark(#1d8a4e,#5fd394)}
+:root{color-scheme:light dark;--evb:light-dark(#c2185b,#ff7eb3);--evbg:light-dark(#ffe6f0,#3a1526);--bg:light-dark(#ffffff,#000000);--paper:light-dark(#f4f5f8,#0f1013);--ink:light-dark(#16181d,#e6e8ee);--mute:light-dark(#5d6372,#8b919e);--line:light-dark(#dfe2e9,#24262c);--blue:light-dark(#2747d6,#7d95ff);--blueink:light-dark(#fff,#000000);--hi:light-dark(#ffe45c,#5c4d00);--red:light-dark(#d93a22,#ff7a63);--redbg:light-dark(#fff0ec,#260d08);--ok:light-dark(#1d8a4e,#5fd394)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -117,6 +117,25 @@ textarea{min-height:130px;resize:vertical}
 .mvc label{font-size:13px;color:var(--mute)}
 .item .acts{flex-wrap:wrap;justify-content:flex-end;max-width:190px}
 .item .tag.mvtag{color:var(--blue)}
+.events{border:2px solid var(--evb);background:var(--evbg);border-radius:14px;padding:12px 16px;margin:0 0 18px}
+.events h3{margin:0 0 6px;font-size:17px;color:var(--evb)}
+.events .evi{display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-size:18px;font-weight:700;border-bottom:1px dashed color-mix(in srgb,var(--evb) 35%,transparent)}
+.events .evi:last-child{border-bottom:0}
+.events .evi span{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
+.events .evi .x{border:0;background:none;color:var(--mute);font-size:20px;cursor:pointer;padding:0 4px;line-height:1}
+.events .eform{display:flex;gap:8px;margin-top:8px}
+.events.empty-ev h3{margin:0}
+body.compact .events .eform,body.compact .events .evi .x{display:none}
+body.compact .events.empty-ev{display:none}
+.mg button.ev::before{content:"";position:absolute;top:3px;right:3px;width:0;height:0;border-style:solid;border-width:0 9px 9px 0;border-color:transparent var(--evb) transparent transparent}
+.mev{margin-top:10px;display:grid;gap:4px}
+.mev h4{margin:4px 0 2px;font-size:14px;color:var(--evb)}
+.mev button{display:flex;gap:8px;text-align:left;border:0;border-left:4px solid var(--evb);background:var(--evbg);color:var(--ink);border-radius:6px;padding:6px 8px;font:600 14px "Times New Roman",Times,serif;cursor:pointer}
+.mev button small{color:var(--mute);font-weight:700;white-space:nowrap}
+.mev button.past{opacity:.55}
+.cell .ev,.day .ev{font-size:12px;line-height:1.35;font-weight:700;background:var(--evbg);color:var(--ink);border-left:3px solid var(--evb);padding:1px 4px;margin-top:3px;border-radius:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.day .ev{font-size:13px;white-space:normal}
+.tip .evt{font-weight:700;color:var(--evb)}
 .mvsec{margin-top:26px}
 .dtog{margin:0 0 8px}
 .mini .mvm{margin-left:auto;flex:none;border:1px solid var(--line);background:var(--bg);color:var(--mute);border-radius:7px;font:600 12px "Times New Roman",Times,serif;padding:1px 6px;cursor:pointer;min-height:24px}
@@ -419,6 +438,11 @@ body.compact .remind h2{font-size:16px;margin-bottom:4px}
 
 <main class="band" style="padding-top:8px"><div class="wrap main">
   <div>
+  <section class="events" id="events">
+    <h3>📌 Sự kiện cần nhớ</h3>
+    <div id="eList"></div>
+    <form class="eform" id="eForm"><input id="eIn" maxlength="200" placeholder="Ví dụ: Sinh nhật mẹ, đám cưới bạn, họp lớp…" aria-label="Thêm sự kiện cho ngày này"><button class="btn pri" type="submit">Thêm</button></form>
+  </section>
   <section id="view" aria-live="polite"></section>
   <section class="goals" id="goals">
     <h3>Mục tiêu trong ngày <span id="gCount"></span></h3>
@@ -487,6 +511,7 @@ body.compact .remind h2{font-size:16px;margin-bottom:4px}
     <div class="mcal">
       <div class="mh"><button id="mPrev" aria-label="Tháng trước">‹</button><b id="mTitle"></b><button id="mNext" aria-label="Tháng sau">›</button></div>
       <div class="mg" id="mGrid"></div>
+      <div class="mev" id="mEv"></div>
     </div>
     <button class="bigbtn" id="cSetup">Setup</button>
   </div>
@@ -617,6 +642,7 @@ function soonList(){
   const out=[],base=new Date();
   for(let n=1;n<=5;n++){const d=ds(add(base,n));
     tasks.forEach(t=>{if(t.imp&&occurs(t,d)&&!isDone(t,d)&&!(t.repeat==='daily'))out.push({n,d,text:t.title,time:t.time})});
+    evOf(d).forEach(x=>out.push({n,d,text:'📌 '+x.text,time:''}));
     impsOf(d).forEach(x=>out.push({n,d,text:x.text,time:'',prep:x.prep.filter(p=>!p.done)}));
   }
   return out;
@@ -646,7 +672,7 @@ function render0(){
   $('remindH').textContent='Bạn đang quên '+late.length+' việc';{const td=today();$('mvAll').hidden=!late.some(([t,d])=>d<td&&!(t.repeat&&t.repeat!=='none'))}
   $('remindList').innerHTML=late.slice(0,6).map(([t,d])=>`<li class="mini late"><input type="checkbox" class="ck" data-id="${esc(t.id)}" data-d="${d}" aria-label="Đánh dấu xong"><span>${esc(t.title)} <small>· ${d===td?'hôm nay':esc(fmt(d))}${t.time?' lúc '+esc(t.time):''}</small></span><button class="btn sm mvb" type="button" data-mv="${esc(t.id)}" data-mvd="${d}">Dời</button></li>`).join('')+(late.length>6?`<li class="foot">…và ${late.length-6} việc nữa</li>`:'');
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));
-  $('goals').hidden=view!=='day';
+  $('goals').hidden=view!=='day';$('events').hidden=view!=='day';
   try{mnavSync()}catch(e){}
   try{renderMini()}catch(e){}
   if(view==='day')renderDay();else if(view==='week')renderWeek();else renderMonth();
@@ -664,7 +690,7 @@ function itemHTML(t,d){
 function renderDay(){
   const d=ds(cur),list=on(d);
   if(!editing&&!$('fTitle').value&&!$('fNoDate').checked&&document.activeElement!==$('fDate'))$('fDate').value=d;
-  renderGoals(d);
+  renderGoals(d);renderEvents(d);
   $('periodLbl').textContent=d===today()?'Hôm nay · '+fmt(d):fmt(d);
   const ims=impsOf(d);
   const imp=ims.length?`<div class="impday"><small>Note quan trọng</small>${ims.map((it,k)=>impCard(d,it,k,false)).join('')}</div>`:'';
@@ -682,7 +708,7 @@ function renderWeek(){
   let h='<div class="week">';
   for(let i=0;i<7;i++){
     const dt=add(m,i),d=ds(dt),list=on(d);
-    h+=`<div class="day${d===td?' today':''}" data-tipd="${d}"><h4 data-go="${d}">${WD[dt.getDay()]} <span>${dt.getDate()}/${dt.getMonth()+1}</span></h4>`+impHTML(d)+goalMini(d,true)+
+    h+=`<div class="day${d===td?' today':''}" data-tipd="${d}"><h4 data-go="${d}">${WD[dt.getDay()]} <span>${dt.getDate()}/${dt.getMonth()+1}</span></h4>`+evLine(d)+impHTML(d)+goalMini(d,true)+
       (vis(list,d).map(t=>`<div class="mini${t.imp?' vip':''}${isDone(t,d)?' done':''}${isLate(t,d)?' late':''}"><input type="checkbox" class="ck" data-id="${esc(t.id)}" data-d="${d}" ${isDone(t,d)?'checked':''} aria-label="Đánh dấu xong"><span>${t.time?`<small>${esc(t.time)}</small> `:''}${esc(t.title)}</span>${isDone(t,d)?'':`<button class="mvm" type="button" data-mv="${esc(t.id)}" data-mvd="${d}" title="Dời lịch" aria-label="Dời lịch: ${esc(t.title)}">Dời</button>`}</div>`).join('')||'<div class="foot">Trống</div>')+'</div>';
   }
   $('view').innerHTML=h+'</div>';
@@ -695,7 +721,7 @@ function renderMonth(){
   for(let i=0;i<weeks*7;i++){
     const dt=add(start,i),d=ds(dt),list=vis(on(d),d);
     const cls=t=>isDone(t,d)?' done':isLate(t,d)?' late':'';
-    h+=`<div class="cell${dt.getMonth()!==mo?' out':''}${d===td?' today':''}${d>=td&&(impsOf(d).length||list.some(t=>t.imp))?' vipd':''}" data-go="${d}"><span class="n">${dt.getDate()}</span>`+impHTML(d)+goalMini(d)+
+    h+=`<div class="cell${dt.getMonth()!==mo?' out':''}${d===td?' today':''}${d>=td&&(impsOf(d).length||list.some(t=>t.imp))?' vipd':''}" data-go="${d}"><span class="n">${dt.getDate()}</span>`+evLine(d)+impHTML(d)+goalMini(d)+
       list.slice(0,3).map(t=>`<div class="e${cls(t)}${t.imp?' vip':''}">${t.time?esc(t.time)+' ':''}${esc(t.title)}</div>`).join('')+
       (list.length>3?`<div class="more">+${list.length-3} việc</div>`:'')+
       `<div class="dots">${list.map(t=>`<i class="${cls(t).trim()}"></i>`).join('')}</div></div>`;
@@ -998,10 +1024,10 @@ $('mnav').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!
 /* hover a calendar day: show its important notes, prep list and important tasks */
 /* point at a day (phone: press and hold): summary of that day, important things first, then the to-do list */
 function tipHTML(d){
-  const ims=impsOf(d),l=on(d),vt=l.filter(t=>t.imp),rt=l.filter(t=>!t.imp),g=goalsOf(d);
-  if(!ims.length&&!l.length&&!g.length)return '';
+  const ims=impsOf(d),l=on(d),vt=l.filter(t=>t.imp),rt=l.filter(t=>!t.imp),g=goalsOf(d),ev=evOf(d);
+  if(!ims.length&&!l.length&&!g.length&&!ev.length)return '';
   const tl=t=>`${t.time?`<small>${esc(t.time)}</small> `:''}${esc(t.title)}`;
-  let h=`<b>${esc(fmt(d))}</b>`;
+  let h=`<b>${esc(fmt(d))}</b>`+ev.map(x=>`<div class="evt">📌 ${esc(x.text)}</div>`).join('');
   if(ims.length||vt.length)h+=`<div class="ts">★ Quan trọng</div>`+ims.map(it=>`<div class="tt">${esc(it.text)}</div>${it.prep.length?`<ul>${it.prep.map(p=>`<li class="${p.done?'done':''}">${esc(p.text)}${p.tools&&p.tools.length?`<ul class="pp">${p.tools.map(x=>`<li class="${x.done?'done':''}">${esc(x.text)}</li>`).join('')}</ul>`:''}</li>`).join('')}</ul>`:''}`).join('')
     +vt.map(t=>`<div class="tt${isDone(t,d)?' done':''}">${tl(t)}</div>${t.note?`<div>${esc(t.note)}</div>`:''}`).join('');
   if(rt.length)h+=`<div class="ts">Việc cần làm · còn ${rt.filter(t=>!isDone(t,d)).length}/${rt.length}</div><ul>${rt.slice(0,10).map(t=>`<li class="${isDone(t,d)?'done':''}">${tl(t)}</li>`).join('')}${rt.length>10?`<li>…và ${rt.length-10} việc nữa</li>`:''}</ul>`;
@@ -1030,9 +1056,10 @@ function renderMini(){
   let h=['T2','T3','T4','T5','T6','T7','CN'].map(w=>`<div class="w">${w}</div>`).join('');
   const weeks=Math.ceil(((first.getDay()+6)%7+new Date(y,mo+1,0).getDate())/7);
   for(let i=0;i<weeks*7;i++){const dt=add(start,i),d=ds(dt),l=on(d);
-    const c=(dt.getMonth()!==mo?' out':'')+(d===td?' td':'')+(l.some(t=>!isDone(t,d))||goalsOf(d).some(g=>!g.done)?' has':'')+(d>=td&&(impsOf(d).length||l.some(t=>t.imp))?' vipd':'');
+    const c=(dt.getMonth()!==mo?' out':'')+(d===td?' td':'')+(l.some(t=>!isDone(t,d))||goalsOf(d).some(g=>!g.done)?' has':'')+(d>=td&&(impsOf(d).length||l.some(t=>t.imp))?' vipd':'')+(evOf(d).length?' ev':'');
     h+=`<button class="${c.trim()}" data-mday="${d}" title="${esc(fmt(d))}">${dt.getDate()}</button>`}
   $('mGrid').innerHTML=h;
+  try{renderMev()}catch(e){}
 }
 $('mPrev').onclick=()=>{mcur=new Date(mcur.getFullYear(),mcur.getMonth()-1,1);renderMini()};
 $('mNext').onclick=()=>{mcur=new Date(mcur.getFullYear(),mcur.getMonth()+1,1);renderMini()};
@@ -1165,6 +1192,24 @@ function restore(txt){
 }
 $('bkGo').onclick=()=>restore($('bkText').value.trim());
 $('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)restore(await f.text())};
+/* ---- sự kiện (note ngày, không phải việc) ---- */
+function evOf(d){return Array.isArray(notes['e'+d])?notes['e'+d]:[]}
+function saveEv(d,a){notes['e'+d]=a;if(store)store.note('e'+d,a);render()}
+function evLine(d){return evOf(d).map(x=>`<div class="ev">📌 ${esc(x.text)}</div>`).join('')}
+function renderEvents(d){
+  const a=evOf(d),s=$('events');
+  s.hidden=view!=='day';s.classList.toggle('empty-ev',!a.length);
+  $('eList').innerHTML=a.map((x,i)=>`<div class="evi"><b>📌</b><span>${esc(x.text)}</span><button class="x" type="button" data-ex="${i}" aria-label="Xoá sự kiện">×</button></div>`).join('');
+}
+function renderMev(){
+  const y=mcur.getFullYear(),mo=mcur.getMonth(),n=new Date(y,mo+1,0).getDate(),td=today(),out=[];
+  for(let i=1;i<=n;i++){const d=ds(new Date(y,mo,i));evOf(d).forEach(x=>out.push([d,x]))}
+  $('mEv').innerHTML=out.length?`<h4>📌 Sự kiện tháng ${mo+1}</h4>`+out.map(([d,x])=>`<button type="button" class="${d<td?'past':''}" data-mday="${d}"><small>${pd(d).getDate()}/${mo+1}</small><span>${esc(x.text)}</span></button>`).join(''):'';
+}
+$('eForm').addEventListener('submit',e=>{e.preventDefault();const v=$('eIn').value.trim();if(!v)return;const d=ds(cur);
+  saveEv(d,[...evOf(d),{id:'e'+Date.now().toString(36),text:v}]);$('eIn').value='';toast('Đã thêm sự kiện cho '+fmt(d))});
+$('mEv').addEventListener('click',e=>{const b=e.target.closest('[data-mday]');if(!b)return;cur=pd(b.dataset.mday);view='day';setCompact(false)});
+document.addEventListener('click',e=>{const x=e.target.closest('[data-ex]');if(!x)return;const d=ds(cur);saveEv(d,evOf(d).filter((_,i)=>i!==+x.dataset.ex))});
 /* ---- dời lịch ---- */
 let mv=null;
 const mvId=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
