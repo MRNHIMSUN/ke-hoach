@@ -138,6 +138,9 @@ body.compact .events.empty-ev{display:none}
 .tip .evt{font-weight:700;color:var(--evb)}
 .chk[hidden],.gform[hidden],.undated[hidden]{display:none!important}
 .mvsec{margin-top:26px}
+#dayTasks .list{margin:6px 0 4px}
+#dayTasks:empty{display:none}
+.goals .gsub{font-size:13px;color:var(--mute);margin:10px 0 2px;font-weight:700}
 .dtog{margin:0 0 8px}
 .mini .mvm{margin-left:auto;flex:none;border:1px solid var(--line);background:var(--bg);color:var(--mute);border-radius:7px;font:600 12px "Times New Roman",Times,serif;padding:1px 6px;cursor:pointer;min-height:24px}
 .mini .mvm:hover{color:var(--ink);border-color:var(--mute)}
@@ -274,13 +277,13 @@ body.compact .undated{display:none}
 body.compact .soon h2{font-size:16px}
 .taskh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 10px;font-size:24px;font-weight:800;letter-spacing:-.01em}
 .taskh span{font-size:15px;font-weight:600;color:var(--blue);white-space:nowrap}
-#view .list{display:grid;gap:10px}
-#view .item{background:var(--bg);border:1px solid var(--line);border-left:6px solid var(--blue);border-radius:12px;padding:14px 14px 14px 12px;box-shadow:0 1px 2px #0000000f}
-#view .item .ti{font-size:19px;font-weight:700}
-#view .item.done{border-left-color:var(--ok);opacity:.65}
-#view .item.late{border-left-color:var(--red);background:var(--redbg)}
-#view .item.next{border-left-color:var(--blue);background:color-mix(in srgb,var(--blue) 8%,var(--bg))}
-#view .item.next .t::after{content:"Tiếp theo";display:block;font-size:12px;font-weight:700;color:var(--blue)}
+:is(#view,#dayTasks) .list{display:grid;gap:10px}
+:is(#view,#dayTasks) .item{background:var(--bg);border:1px solid var(--line);border-left:6px solid var(--blue);border-radius:12px;padding:14px 14px 14px 12px;box-shadow:0 1px 2px #0000000f}
+:is(#view,#dayTasks) .item .ti{font-size:19px;font-weight:700}
+:is(#view,#dayTasks) .item.done{border-left-color:var(--ok);opacity:.65}
+:is(#view,#dayTasks) .item.late{border-left-color:var(--red);background:var(--redbg)}
+:is(#view,#dayTasks) .item.next{border-left-color:var(--blue);background:color-mix(in srgb,var(--blue) 8%,var(--bg))}
+:is(#view,#dayTasks) .item.next .t::after{content:"Tiếp theo";display:block;font-size:12px;font-weight:700;color:var(--blue)}
 .goals{border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-top:22px}
 .goals h3{margin:0;font-size:17px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .goals h3 span{font-size:14px;color:var(--mute);font-weight:500;white-space:nowrap}
@@ -317,7 +320,7 @@ body.compact .cbar{display:flex}
 body.compact header,body.compact .bar,body.compact #notePanel,body.compact #storeLbl,body.compact #dateBox,body.compact #moreFields,body.compact #formH{display:none}
 body.compact .band{padding-left:max(16px,3vw);padding-right:max(16px,3vw);padding-block:14px}
 body.compact .wrap{max-width:none}
-@media(min-width:900px){body.compact #view .item .ti{font-size:24px}body.compact #view .item .t{font-size:26px}body.compact .taskh{font-size:30px}body.compact #view .item{grid-template-columns:100px 30px minmax(0,1fr) auto}}
+@media(min-width:900px){body.compact :is(#view,#dayTasks) .item .ti{font-size:24px}body.compact :is(#view,#dayTasks) .item .t{font-size:26px}body.compact .taskh{font-size:30px}body.compact :is(#view,#dayTasks) .item{grid-template-columns:100px 30px minmax(0,1fr) auto}}
 body.compact .main{grid-template-columns:minmax(0,1fr) 360px;gap:28px;max-width:none}
 @media(max-width:900px){body.compact .main{grid-template-columns:minmax(0,1fr)}}
 body.compact #minBtn,body.compact aside,body.compact .gform,body.compact .goal .x{display:none}
@@ -376,7 +379,7 @@ body.compact .cbar{padding-right:186px}
 :root[data-theme=dark] .cbar{background:#000;color:#f2f3f7;border-bottom:1px solid #24262c}
 :root[data-theme=dark] .cbar span{color:#8b919e;opacity:1}
 :root[data-theme=dark] .soon{background:#16130a;border-bottom-color:#5c4d00}
-:root[data-theme=dark] #view .item{box-shadow:none}
+:root[data-theme=dark] :is(#view,#dayTasks) .item{box-shadow:none}
 :root[data-theme=dark] .themeicon{background:#0f1013;border-color:#24262c;color:#ffd60a;box-shadow:none}
 header .wrap{padding-right:52px}
 body.compact .cbar{padding-right:130px}
@@ -446,10 +449,11 @@ body.compact .remind h2{font-size:16px;margin-bottom:4px}
   </section>
   <section id="view" aria-live="polite"></section>
   <section class="goals" id="goals">
-    <h3>Mục tiêu trong ngày <span id="gCount"></span></h3>
+    <h3>Việc cần làm trong ngày <span id="gCount"></span></h3>
     <div class="gbar"><i id="gBar" style="width:0"></i></div>
+    <div id="dayTasks"></div>
     <div id="gList"></div>
-    <form class="gform" id="gForm"><input id="gIn" maxlength="200" placeholder="Hôm nay mình muốn đạt được…" aria-label="Thêm mục tiêu"><button class="btn pri" type="submit">Thêm</button></form>
+    <form class="gform" id="gForm"><input id="gIn" maxlength="200" placeholder="Thêm nhanh việc cần làm…" aria-label="Thêm nhanh việc cần làm"><button class="btn pri" type="submit">Thêm</button></form>
   </section>
   <section class="undated" id="undated">
     <h3>Việc chưa có ngày <span id="uCount"></span></h3>
@@ -471,7 +475,7 @@ body.compact .remind h2{font-size:16px;margin-bottom:4px}
       <div id="moreFields"><div class="mt"><label for="fRepeat">Lặp lại</label>
         <select id="fRepeat"><option value="none">Không lặp</option><option value="daily">Hằng ngày</option><option value="weekly">Hằng tuần</option><option value="monthly">Hằng tháng</option></select></div>
       <div class="mt"><label for="fNote">Ghi chú (không bắt buộc)</label><input id="fNote" maxlength="500"></div></div>
-      <label class="chk" for="fImp"><input type="checkbox" id="fImp"> Việc quan trọng (nhắc trước 5 ngày)</label>
+      <label class="chk" for="fImp" hidden><input type="checkbox" id="fImp"> Việc quan trọng (nhắc trước 5 ngày)</label>
       <div class="formbtns"><button class="btn pri" type="submit" id="fSubmit">Thêm việc</button><button class="btn" type="button" id="fMove" hidden>Dời lịch</button><button class="btn" type="button" id="fCancel" hidden>Huỷ</button></div>
     </form>
     <div class="panel" id="notePanel">
@@ -697,11 +701,11 @@ function renderDay(){
   const imp=ims.length?`<div class="impday"><small>Note quan trọng</small>${ims.map((it,k)=>impCard(d,it,k,false)).join('')}</div>`:'';
   const left=list.filter(t=>!isDone(t,d)).length;
   const nx=d===today()?list.find(t=>!isDone(t,d)&&!isLate(t,d)):null;
-  const head=`<h2 class="taskh">Việc cần làm <span>${list.length?(left?'còn '+left+'/'+list.length+' việc':'xong hết'):''}</span></h2>`;
+
   const shown=vis(list,d),hid=list.length-shown.length;
   const tog=(hid||showDone)&&list.some(t=>isDone(t,d))?`<button class="btn sm dtog" type="button" data-showdone>${showDone?'Ẩn việc đã xong':'Hiện '+hid+' việc đã xong'}</button>`:'';
-  $('view').innerHTML=imp+head+tog+(!shown.length&&list.length?`<div class="empty"><b>Xong hết việc của ngày này.</b>Việc đã xong được ẩn đi sau khi qua ngày đó.</div>`:'')+(shown.length?`<ul class="list">${shown.map(t=>itemHTML(t,d).replace('<li class="item',nx&&t===nx?'<li class="item next':'<li class="item')).join('')}</ul>`:
-    `<div class="empty"><b>Chưa có việc nào cho ngày này.</b>Thêm việc ở ô bên cạnh, có giờ thì trang sẽ nhắc khi tới giờ.</div>`)+movedHTML(d);
+  $('view').innerHTML=imp;
+  $('dayTasks').innerHTML=tog+(shown.length?`<ul class="list">${shown.map(t=>itemHTML(t,d).replace('<li class="item',nx&&t===nx?'<li class="item next':'<li class="item')).join('')}</ul>`:'')+movedHTML(d);
 }
 function renderWeek(){
   const m=monday(cur),e=add(m,6),td=today();
@@ -767,10 +771,10 @@ const goalMini=(d,wk)=>{const g=goalsOf(d);if(!g.length)return '';
   const lines=g.map((x,i)=>`<div class="gl${x.done?' done':''}">${wk?`<input type="checkbox" class="ck gk" data-gd="${d}" data-gi="${i}" ${x.done?'checked':''} aria-label="Đã đạt">`:`<b>${x.done?'✓':'○'}</b>`}<span>${esc(x.text)}</span></div>`).join('');
   return `<div class="gbox"><div class="gmini">Mục tiêu ${g.filter(x=>x.done).length}/${g.length}</div>${lines}</div>`};
 function renderGoals(d){
-  const g=goalsOf(d),done=g.filter(x=>x.done).length;
-  $('gCount').textContent=g.length?done+'/'+g.length+' đạt được':'';
-  $('gBar').style.width=g.length?(done/g.length*100)+'%':'0';
-  $('gList').innerHTML=g.length?g.map((x,i)=>`<div class="goal${x.done?' done':''}"><input type="checkbox" class="ck gk" data-gi="${i}" ${x.done?'checked':''} aria-label="Đã đạt"><span>${esc(x.text)}</span><button class="x" data-gx="${i}" aria-label="Xoá mục tiêu">×</button></div>`).join(''):'<div class="foot">Chưa có mục tiêu. Đặt 1 đến 3 mục tiêu quan trọng nhất cho ngày này.</div>';
+  const g=goalsOf(d),l=on(d),tot=g.length+l.length,done=g.filter(x=>x.done).length+l.filter(t=>isDone(t,d)).length;
+  $('gCount').textContent=tot?(done===tot?'xong hết':'còn '+(tot-done)+'/'+tot+' việc'):'';
+  $('gBar').style.width=tot?(done/tot*100)+'%':'0';
+  $('gList').innerHTML=g.length?g.map((x,i)=>`<div class="goal${x.done?' done':''}"><input type="checkbox" class="ck gk" data-gi="${i}" ${x.done?'checked':''} aria-label="Đã đạt"><span>${esc(x.text)}</span><button class="x" data-gx="${i}" aria-label="Xoá việc">×</button></div>`).join(''):(l.length?'':'<div class="foot">Chưa có việc nào cho ngày này. Gõ vào ô dưới để thêm nhanh, hoặc dùng ô "Thêm việc" bên cạnh nếu cần giờ nhắc.</div>');
 }
 function saveGoals(d,g){notes['g'+d]=g;if(store)store.note('g'+d,g);render()}
 let impTyping=false;
