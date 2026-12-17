@@ -695,7 +695,7 @@ function renderMonth(){
   for(let i=0;i<weeks*7;i++){
     const dt=add(start,i),d=ds(dt),list=vis(on(d),d);
     const cls=t=>isDone(t,d)?' done':isLate(t,d)?' late':'';
-    h+=`<div class="cell${dt.getMonth()!==mo?' out':''}${d===td?' today':''}${impsOf(d).length||list.some(t=>t.imp)?' vipd':''}" data-go="${d}"><span class="n">${dt.getDate()}</span>`+impHTML(d)+goalMini(d)+
+    h+=`<div class="cell${dt.getMonth()!==mo?' out':''}${d===td?' today':''}${d>=td&&(impsOf(d).length||list.some(t=>t.imp))?' vipd':''}" data-go="${d}"><span class="n">${dt.getDate()}</span>`+impHTML(d)+goalMini(d)+
       list.slice(0,3).map(t=>`<div class="e${cls(t)}${t.imp?' vip':''}">${t.time?esc(t.time)+' ':''}${esc(t.title)}</div>`).join('')+
       (list.length>3?`<div class="more">+${list.length-3} việc</div>`:'')+
       `<div class="dots">${list.map(t=>`<i class="${cls(t).trim()}"></i>`).join('')}</div></div>`;
@@ -1030,7 +1030,7 @@ function renderMini(){
   let h=['T2','T3','T4','T5','T6','T7','CN'].map(w=>`<div class="w">${w}</div>`).join('');
   const weeks=Math.ceil(((first.getDay()+6)%7+new Date(y,mo+1,0).getDate())/7);
   for(let i=0;i<weeks*7;i++){const dt=add(start,i),d=ds(dt),l=on(d);
-    const c=(dt.getMonth()!==mo?' out':'')+(d===td?' td':'')+(l.length||goalsOf(d).length?' has':'')+(impsOf(d).length||l.some(t=>t.imp)?' vipd':'');
+    const c=(dt.getMonth()!==mo?' out':'')+(d===td?' td':'')+(l.length||goalsOf(d).length?' has':'')+(d>=td&&(impsOf(d).length||l.some(t=>t.imp))?' vipd':'');
     h+=`<button class="${c.trim()}" data-mday="${d}" title="${esc(fmt(d))}">${dt.getDate()}</button>`}
   $('mGrid').innerHTML=h;
 }
