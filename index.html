@@ -118,6 +118,7 @@ textarea{min-height:130px;resize:vertical}
 .item .acts{flex-wrap:wrap;justify-content:flex-end;max-width:190px}
 .item .tag.mvtag{color:var(--blue)}
 .mvsec{margin-top:26px}
+.dtog{margin:0 0 8px}
 .mini .mvm{margin-left:auto;flex:none;border:1px solid var(--line);background:var(--bg);color:var(--mute);border-radius:7px;font:600 12px "Times New Roman",Times,serif;padding:1px 6px;cursor:pointer;min-height:24px}
 .mini .mvm:hover{color:var(--ink);border-color:var(--mute)}
 .mvlist{list-style:none;margin:0;padding:0}
@@ -587,6 +588,9 @@ function isLate(t,d){
   if(d<td)return !t.repeat||t.repeat==='none';
   return d===td&&!!t.time&&t.time<=nowHM();
 }
+let showDone=false;try{showDone=localStorage.getItem('kh-showdone')==='1'}catch(e){}
+const recentDone=new Set();
+const vis=(l,d)=>showDone?l:l.filter(t=>!isDone(t,d)||d>=today());
 const on=d=>tasks.filter(t=>t.date&&occurs(t,d)).sort((a,b)=>(a.time||'').localeCompare(b.time||'')||a.title.localeCompare(b.title));
 function lateList(){
   const td=today(),out=[];
@@ -600,7 +604,7 @@ function toggle(id,d){
   const t=tasks.find(x=>x.id===id);if(!t)return;
   const c={...t};
   if(c.repeat&&c.repeat!=='none'){const s=new Set(c.doneDates||[]);s.has(d)?s.delete(d):s.add(d);c.doneDates=[...s]}
-  else c.done=!c.done;
+  else{c.done=!c.done;c.doneOn=c.done?today():''}
   store.put(c);
   if(c.prepFor){const a=impsOf(c.prepFor).map(x=>({...x,prep:x.prep.map(p=>({...p}))}));let ch=false;
     if(c.prepId){const it=a.find(x=>x.id===c.prepId);if(it)it.prep.forEach(p=>{if(p.done!==c.done){p.done=c.done;ch=true}})}
@@ -667,7 +671,9 @@ function renderDay(){
   const left=list.filter(t=>!isDone(t,d)).length;
   const nx=d===today()?list.find(t=>!isDone(t,d)&&!isLate(t,d)):null;
   const head=`<h2 class="taskh">Việc cần làm <span>${list.length?(left?'còn '+left+'/'+list.length+' việc':'xong hết'):''}</span></h2>`;
-  $('view').innerHTML=imp+head+(list.length?`<ul class="list">${list.map(t=>itemHTML(t,d).replace('<li class="item',nx&&t===nx?'<li class="item next':'<li class="item')).join('')}</ul>`:
+  const shown=vis(list,d),hid=list.length-shown.length;
+  const tog=(hid||showDone)&&list.some(t=>isDone(t,d))?`<button class="btn sm dtog" type="button" data-showdone>${showDone?'Ẩn việc đã xong':'Hiện '+hid+' việc đã xong'}</button>`:'';
+  $('view').innerHTML=imp+head+tog+(!shown.length&&list.length?`<div class="empty"><b>Xong hết việc của ngày này.</b>Việc đã xong được ẩn đi sau khi qua ngày đó.</div>`:'')+(shown.length?`<ul class="list">${shown.map(t=>itemHTML(t,d).replace('<li class="item',nx&&t===nx?'<li class="item next':'<li class="item')).join('')}</ul>`:
     `<div class="empty"><b>Chưa có việc nào cho ngày này.</b>Thêm việc ở ô bên cạnh, có giờ thì trang sẽ nhắc khi tới giờ.</div>`)+movedHTML(d);
 }
 function renderWeek(){
@@ -677,7 +683,7 @@ function renderWeek(){
   for(let i=0;i<7;i++){
     const dt=add(m,i),d=ds(dt),list=on(d);
     h+=`<div class="day${d===td?' today':''}" data-tipd="${d}"><h4 data-go="${d}">${WD[dt.getDay()]} <span>${dt.getDate()}/${dt.getMonth()+1}</span></h4>`+impHTML(d)+goalMini(d,true)+
-      (list.map(t=>`<div class="mini${t.imp?' vip':''}${isDone(t,d)?' done':''}${isLate(t,d)?' late':''}"><input type="checkbox" class="ck" data-id="${esc(t.id)}" data-d="${d}" ${isDone(t,d)?'checked':''} aria-label="Đánh dấu xong"><span>${t.time?`<small>${esc(t.time)}</small> `:''}${esc(t.title)}</span>${isDone(t,d)?'':`<button class="mvm" type="button" data-mv="${esc(t.id)}" data-mvd="${d}" title="Dời lịch" aria-label="Dời lịch: ${esc(t.title)}">Dời</button>`}</div>`).join('')||'<div class="foot">Trống</div>')+'</div>';
+      (vis(list,d).map(t=>`<div class="mini${t.imp?' vip':''}${isDone(t,d)?' done':''}${isLate(t,d)?' late':''}"><input type="checkbox" class="ck" data-id="${esc(t.id)}" data-d="${d}" ${isDone(t,d)?'checked':''} aria-label="Đánh dấu xong"><span>${t.time?`<small>${esc(t.time)}</small> `:''}${esc(t.title)}</span>${isDone(t,d)?'':`<button class="mvm" type="button" data-mv="${esc(t.id)}" data-mvd="${d}" title="Dời lịch" aria-label="Dời lịch: ${esc(t.title)}">Dời</button>`}</div>`).join('')||'<div class="foot">Trống</div>')+'</div>';
   }
   $('view').innerHTML=h+'</div>';
 }
@@ -687,7 +693,7 @@ function renderMonth(){
   let h=['T2','T3','T4','T5','T6','T7','CN'].map(w=>`<div class="hd">${w}</div>`).join('');
   const weeks=Math.ceil(((first.getDay()+6)%7+new Date(y,mo+1,0).getDate())/7);
   for(let i=0;i<weeks*7;i++){
-    const dt=add(start,i),d=ds(dt),list=on(d);
+    const dt=add(start,i),d=ds(dt),list=vis(on(d),d);
     const cls=t=>isDone(t,d)?' done':isLate(t,d)?' late':'';
     h+=`<div class="cell${dt.getMonth()!==mo?' out':''}${d===td?' today':''}${impsOf(d).length||list.some(t=>t.imp)?' vipd':''}" data-go="${d}"><span class="n">${dt.getDate()}</span>`+impHTML(d)+goalMini(d)+
       list.slice(0,3).map(t=>`<div class="e${cls(t)}${t.imp?' vip':''}">${t.time?esc(t.time)+' ':''}${esc(t.title)}</div>`).join('')+
@@ -841,7 +847,7 @@ function migratePrep(){if(!store)return;
     if(ch)saveImps(d,a)})}
 function renderUndated(){const u=undated(),left=u.filter(t=>!t.done).length;
   $('uCount').textContent=u.length?'còn '+left+'/'+u.length:'';
-  $('uList').innerHTML=u.map(t=>`<div class="u${t.done?' done':''}"><input type="checkbox" class="ck" data-id="${esc(t.id)}" data-d="" ${t.done?'checked':''} aria-label="Đánh dấu xong"><div><div class="ti">${t.imp?'★ ':''}${esc(t.title)}</div>${t.note?`<div class="nt">${esc(t.note)}</div>`:''}</div><div class="acts"><button class="btn sm" data-sched="${esc(t.id)}">Xếp ngày</button><button class="btn sm" data-edit="${esc(t.id)}">Sửa</button><button class="btn sm" data-del="${esc(t.id)}">Xoá</button></div></div>`).join('')}
+  $('uList').innerHTML=u.filter(t=>showDone||!t.done||(t.doneOn||'')>=today()).map(t=>`<div class="u${t.done?' done':''}"><input type="checkbox" class="ck" data-id="${esc(t.id)}" data-d="" ${t.done?'checked':''} aria-label="Đánh dấu xong"><div><div class="ti">${t.imp?'★ ':''}${esc(t.title)}</div>${t.note?`<div class="nt">${esc(t.note)}</div>`:''}</div><div class="acts"><button class="btn sm" data-sched="${esc(t.id)}">Xếp ngày</button><button class="btn sm" data-edit="${esc(t.id)}">Sửa</button><button class="btn sm" data-del="${esc(t.id)}">Xoá</button></div></div>`).join('')}
 $('uForm').addEventListener('submit',e=>{e.preventDefault();if(!store)return;const v=$('uIn').value.trim();if(!v)return;
   store.put({kind:'task',id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:v,date:'',time:'',repeat:'none',note:'',imp:false,done:false,doneDates:[],created:Date.now()});$('uIn').value='';toast('Đã thêm vào việc chưa có ngày')});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sched]');if(!b)return;startEdit(b.dataset.sched);noDate(false);$('fDate').value=ds(cur);$('form').scrollIntoView({block:'start',behavior:'smooth'});setTimeout(()=>$('fDate').focus(),300)});
@@ -1203,6 +1209,7 @@ document.addEventListener('click',e=>{
   if(e.target.id==='mvBox')closeMove();
 });
 $('mvX').onclick=closeMove;
+document.addEventListener('click',e=>{if(!e.target.closest('[data-showdone]'))return;showDone=!showDone;try{localStorage.setItem('kh-showdone',showDone?'1':'0')}catch(x){}render()});
 $('fMove').onclick=()=>{const id=editing,t=tasks.find(x=>x.id===id);if(!t)return;resetForm();openMove(id,t.date)};
 $('mvGo').onclick=()=>{const v=$('mvDate').value;if(!v){toast('Hãy chọn ngày');return}doMove(v)};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('mvBox').hidden)closeMove()});
