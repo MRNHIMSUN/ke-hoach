@@ -136,6 +136,7 @@ body.compact .events.empty-ev{display:none}
 .cell .ev,.day .ev{font-size:12px;line-height:1.35;font-weight:700;background:var(--evbg);color:var(--ink);border-left:3px solid var(--evb);padding:1px 4px;margin-top:3px;border-radius:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .day .ev{font-size:13px;white-space:normal}
 .tip .evt{font-weight:700;color:var(--evb)}
+.chk[hidden],.gform[hidden],.undated[hidden]{display:none!important}
 .mvsec{margin-top:26px}
 .dtog{margin:0 0 8px}
 .mini .mvm{margin-left:auto;flex:none;border:1px solid var(--line);background:var(--bg);color:var(--mute);border-radius:7px;font:600 12px "Times New Roman",Times,serif;padding:1px 6px;cursor:pointer;min-height:24px}
@@ -316,7 +317,7 @@ body.compact .cbar{display:flex}
 body.compact header,body.compact .bar,body.compact #notePanel,body.compact #storeLbl,body.compact #dateBox,body.compact #moreFields,body.compact #formH{display:none}
 body.compact .band{padding-left:max(16px,3vw);padding-right:max(16px,3vw);padding-block:14px}
 body.compact .wrap{max-width:none}
-@media(min-width:900px){body.compact #view .item .ti{font-size:24px}body.compact #view .item .t{font-size:26px}body.compact .taskh{font-size:30px}body.compact #view .item{grid-template-columns:100px 30px minmax(0,1fr)}}
+@media(min-width:900px){body.compact #view .item .ti{font-size:24px}body.compact #view .item .t{font-size:26px}body.compact .taskh{font-size:30px}body.compact #view .item{grid-template-columns:100px 30px minmax(0,1fr) auto}}
 body.compact .main{grid-template-columns:minmax(0,1fr) 360px;gap:28px;max-width:none}
 @media(max-width:900px){body.compact .main{grid-template-columns:minmax(0,1fr)}}
 body.compact #minBtn,body.compact aside,body.compact .gform,body.compact .goal .x{display:none}
@@ -385,7 +386,7 @@ body.compact .cbar{padding-right:130px}
 .themebtn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:700 16px "Times New Roman",Times,serif;cursor:pointer}
 body.compact .row2{grid-template-columns:minmax(0,1fr)}
 body.compact .panel{padding:10px}
-body.compact .item{grid-template-columns:58px 28px minmax(0,1fr);gap:8px}
+body.compact .item{grid-template-columns:58px 28px minmax(0,1fr) auto;gap:8px}
 body.compact .item .t{font-size:18px}
 body.compact .item .acts [data-edit],body.compact .item .acts [data-del]{display:none}
 body.compact .remind h2{font-size:16px;margin-bottom:4px}
@@ -452,9 +453,9 @@ body.compact .remind h2{font-size:16px;margin-bottom:4px}
   </section>
   <section class="undated" id="undated">
     <h3>Việc chưa có ngày <span id="uCount"></span></h3>
-    <div class="foot">Ghi lại việc cần làm nhưng chưa biết làm ngày nào. Khi có ngày, bấm "Xếp ngày".</div>
+    <div class="foot">Các việc này chưa có ngày. Bấm "Xếp ngày" để đưa vào lịch.</div>
     <div id="uList"></div>
-    <form class="gform" id="uForm"><input id="uIn" maxlength="200" placeholder="Việc cần làm, chưa có ngày…" aria-label="Thêm việc chưa có ngày"><button class="btn pri" type="submit">Thêm</button></form>
+    <form class="gform" id="uForm" hidden><input id="uIn" maxlength="200" placeholder="Việc cần làm, chưa có ngày…" aria-label="Thêm việc chưa có ngày"><button class="btn pri" type="submit">Thêm</button></form>
   </section>
   </div>
   <aside>
@@ -464,7 +465,7 @@ body.compact .remind h2{font-size:16px;margin-bottom:4px}
       <label for="fTitle">Việc gì?</label>
       <input id="fTitle" required maxlength="200" placeholder="Ví dụ: Gửi báo cáo cho sếp">
       <div class="row2">
-        <div id="dateBox"><label for="fDate">Ngày</label><input id="fDate" type="date" required><label class="chk" for="fNoDate" style="margin-top:4px"><input type="checkbox" id="fNoDate"> Chưa có ngày</label></div>
+        <div id="dateBox"><label for="fDate">Ngày</label><input id="fDate" type="date" required><label class="chk" for="fNoDate" style="margin-top:4px" hidden><input type="checkbox" id="fNoDate"> Chưa có ngày</label></div>
         <div><label for="fTime">Giờ nhắc</label><input id="fTime" type="time"></div>
       </div>
       <div id="moreFields"><div class="mt"><label for="fRepeat">Lặp lại</label>
@@ -676,7 +677,7 @@ function render0(){
   try{mnavSync()}catch(e){}
   try{renderMini()}catch(e){}
   if(view==='day')renderDay();else if(view==='week')renderWeek();else renderMonth();
-  renderNote();renderUndated();if(typeof qnBadge==='function'){qnBadge();qnRender(0)}
+  renderNote();renderUndated();$('undated').hidden=!$('uList').children.length;if(typeof qnBadge==='function'){qnBadge();qnRender(0)}
 }
 function itemHTML(t,d){
   const done=isDone(t,d),late=isLate(t,d);
@@ -1232,7 +1233,6 @@ function openMove(id,d){
   opt('Hôm nay',td);opt('Ngày mai',ds(add(pd(td),1)));
   if(mv.d&&mv.d>td){opt('Lùi 1 ngày',ds(add(pd(mv.d),1)))}
   opt('Lùi 1 tuần',ds(add(pd(base),7)));opt('Thứ Hai tuần sau',ds(add(monday(add(pd(td),7)),0)));
-  if(!rep&&mv.d)o.push(['Chưa có ngày','']);
   $('mvQ').innerHTML=o.map(([lb,v])=>`<button class="btn" type="button" data-mvq="${v}">${esc(lb)}<small>${v?esc(fmt(v)):'Để vào việc chưa có ngày'}</small></button>`).join('');
   $('mvDate').value=ds(add(pd(base),1));$('mvTime').value=t.time||'';
   $('mvBox').hidden=false;setTimeout(()=>{const b=$('mvQ').querySelector('button');if(b)b.focus()},50);
